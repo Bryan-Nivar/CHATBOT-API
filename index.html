@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CHATBOTBRYAN</title>
+    <style>
+        :root { --neon-green: #00ff41; --bg-dark: #050505; --terminal-gray: #1a1a1a; }
+        body { background-color: var(--bg-dark); color: var(--neon-green); font-family: 'Courier New', monospace; margin: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        header { padding: 10px; border-bottom: 2px solid var(--neon-green); background: var(--terminal-gray); display: flex; justify-content: space-between; font-size: 0.8em; }
+        #chat-window { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+        .msg { max-width: 85%; padding: 15px; border: 1px solid; word-wrap: break-word; clip-path: polygon(0 0, 100% 0, 100% 80%, 95% 100%, 0 100%); }
+        .user-msg { align-self: flex-end; border-color: #00f2ff; color: #00f2ff; }
+        .ai-msg { align-self: flex-start; border-color: var(--neon-green); }
+        .input-area { background: var(--terminal-gray); padding: 20px; border-top: 2px solid var(--neon-green); display: flex; gap: 10px; }
+        input { flex: 1; background: black; border: 1px solid var(--neon-green); color: var(--neon-green); padding: 12px; outline: none; }
+        button { background: var(--neon-green); color: black; border: none; padding: 12px 20px; font-weight: bold; cursor: pointer; }
+        #preview-container { display: none; text-align: center; padding: 10px; border-top: 1px solid #ff0055; }
+        img { max-width: 100px; border: 1px solid #ff0055; }
+    </style>
+</head>
+<body>
+    <header>
+        <span>STATUS: ACADEMIC_LINK_ESTABLISHED</span>
+        <span>CORE: GEMINI-2.5-FLASH</span>
+    </header>
+    
+    <div id="chat-window">
+        <div class="msg ai-msg">SISTEMA LISTO. Terminal de IA para proyecto universitario activa.</div>
+    </div>
+
+    <div id="preview-container">
+        <img id="img-preview" src="">
+        <button onclick="clearImage()" style="background:#ff0055; color:white;">X</button>
+    </div>
+
+    <div class="input-area">
+        <button onclick="document.getElementById('file-input').click()" style="background:transparent; color:#ff0055; border:1px solid #ff0055;">IMG</button>
+        <input type="file" id="file-input" hidden accept="image/*" onchange="previewImage(event)">
+        <input type="text" id="user-prompt" placeholder="Escribe un comando..." onkeypress="if(event.key === 'Enter') startProcess()">
+        <button onclick="startProcess()">EXEC</button>
+    </div>
+
+    <script>
+       
+        const _0x4a2e = "QUl6YVN5RHBCbGRFLVFWemR2VzV6SFRYU0cySVI5MEM3UV9fdmtj";
+        const getK = () => atob(_0x4a2e);
+
+        let currentImageData = null;
+        let currentMimeType = null;
+
+        function previewImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            currentMimeType = file.type;
+            const reader = new FileReader();
+            reader.onload = e => {
+                document.getElementById('img-preview').src = e.target.result;
+                document.getElementById('preview-container').style.display = 'block';
+                currentImageData = e.target.result.split(',')[1];
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearImage() {
+            currentImageData = null;
+            document.getElementById('preview-container').style.display = 'none';
+        }
+
+        function appendChat(text, type) {
+            const win = document.getElementById('chat-window');
+            const div = document.createElement('div');
+            div.className = `msg ${type}-msg`;
+            div.innerText = text;
+            win.appendChild(div);
+            win.scrollTop = win.scrollHeight;
+            return div;
+        }
+
+        async function startProcess() {
+            const input = document.getElementById('user-prompt');
+            const prompt = input.value.trim();
+            if (!prompt && !currentImageData) return;
+
+            appendChat(prompt || "[Análisis de Imagen]", 'user');
+            input.value = '';
+            const loader = appendChat("Procesando...", 'ai');
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${getK()}`;
+            
+            const payload = { contents: [{ parts: [] }] };
+            if (prompt) payload.contents[0].parts.push({ text: prompt });
+            if (currentImageData) {
+                if (!prompt) payload.contents[0].parts.push({ text: "Analiza la imagen." });
+                payload.contents[0].parts.push({ inline_data: { mime_type: currentMimeType, data: currentImageData } });
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                loader.remove();
+                if (data.candidates) {
+                    appendChat(data.candidates[0].content.parts[0].text, 'ai');
+                } else {
+                    appendChat("Error en respuesta.", 'ai');
+                }
+                clearImage();
+            } catch (err) {
+                loader.remove();
+                appendChat("Error de conexión.", 'ai');
+            }
+        }
+    </script>
+</body>
+</html>
